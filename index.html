@@ -84,11 +84,11 @@
 </head>
 <body class="min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <!-- Màn hình phủ bên ngoài ứng dụng đang bảo trì (tắt bằng phím B, không hiện hướng dẫn) -->
+    <!-- Màn hình phủ bên ngoài ứng dụng đang bảo trì (bật/tắt theo biến MAINTENANCE_MODE, tắt bằng phím B) -->
     <div
         id="maintenanceOverlay"
         aria-live="polite"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/65 backdrop-blur-sm"
+        class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#0F172A]/65 backdrop-blur-sm"
     >
         <div class="w-full max-w-[400px] bg-white rounded-[16px] warehouse-card p-6 sm:p-7 text-center">
             <div class="mx-auto mb-4 w-11 h-11 rounded-xl bg-[#164E31]/[0.08] border border-[#164E31]/15 text-[#164E31] flex items-center justify-center">
@@ -231,7 +231,22 @@
     </main>
 
     <script>
+        // Đặt thành true để bật bảng bảo trì, false để ẩn bảng bảo trì
+        const MAINTENANCE_MODE = false;
+
         (function () {
+            function applyMaintenanceVisibility() {
+                const overlay = document.getElementById('maintenanceOverlay');
+                if (!overlay) return;
+                if (MAINTENANCE_MODE) {
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                } else {
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                }
+            }
+
             function dismissMaintenanceOverlay(event) {
                 const target = event.target;
                 if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
@@ -241,8 +256,15 @@
                     const overlay = document.getElementById('maintenanceOverlay');
                     if (overlay) {
                         overlay.classList.add('hidden');
+                        overlay.classList.remove('flex');
                     }
                 }
+            }
+
+            if (document.readyState === 'loading') {
+                window.addEventListener('DOMContentLoaded', applyMaintenanceVisibility);
+            } else {
+                applyMaintenanceVisibility();
             }
 
             window.addEventListener('keydown', dismissMaintenanceOverlay);
@@ -254,15 +276,14 @@
         import { getDatabase, ref, get, set, push } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
 
         // Thay cấu hình Firebase Realtime Database của bạn vào đây
-        const firebaseConfig = {
-          apiKey: "AIzaSyDBTx76GSkAp8wDx8TFm99KXiRqkkEN0CI",
-          authDomain: "greenlarakey.firebaseapp.com",
-          databaseURL: "https://greenlarakey-default-rtdb.firebaseio.com/",
-          projectId: "greenlarakey",
-          storageBucket: "greenlarakey.firebasestorage.app",
-          messagingSenderId: "10130098714",
-          appId: "1:10130098714:web:e530aa2d90c996e1b25fa3",
-          measurementId: "G-T3FHQJ16Z3"
+        const FIREBASE_CONFIG = {
+            apiKey: 'YOUR_API_KEY',
+            authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+            databaseURL: 'https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com',
+            projectId: 'YOUR_PROJECT_ID',
+            storageBucket: 'YOUR_PROJECT_ID.appspot.com',
+            messagingSenderId: 'YOUR_SENDER_ID',
+            appId: 'YOUR_APP_ID'
         };
 
         const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
