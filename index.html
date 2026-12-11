@@ -1,263 +1,386 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DXLM Code Generator & 20x Test</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mã phiếu của bạn - Greenlara Cosmetics</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải bộ font Be Vietnam Pro & JetBrains Mono sắc nét cho tiếng Việt và mã định danh -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F8FAFC;
+            /* Họa tiết chấm lưới mảnh kết hợp quầng sáng xanh rừng dịu phía trên */
+            background-image:
+                radial-gradient(ellipse 80% 50% at 50% -10%, rgba(22, 78, 49, 0.08), transparent),
+                radial-gradient(#CBD5E1 0.85px, transparent 0.85px);
+            background-size: 100% 100%, 20px 20px;
+            color: #0F172A;
+            -webkit-font-smoothing: antialiased;
+        }
 
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: #f4f6f9;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      padding: 20px;
-    }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
 
-    .container {
-      width: 100%;
-      max-width: 560px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-    }
+        /* Đổ bóng đa tầng tinh tế chuẩn SaaS / Logistics */
+        .warehouse-card {
+            box-shadow:
+                0 1px 2px rgba(15, 23, 42, 0.04),
+                0 12px 32px -6px rgba(15, 23, 42, 0.07),
+                0 0 0 1px rgba(226, 232, 240, 0.9);
+        }
 
-    .code-input {
-      width: 100%;
-      padding: 16px 20px;
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: 1px;
-      text-align: center;
-      color: #111827;
-      background-color: #ffffff;
-      border: 2px solid #cbd5e1;
-      border-radius: 10px;
-      outline: none;
-      cursor: pointer;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
+        /* Ánh sáng viền trên tinh tế cho nút chính */
+        .btn-primary-forest {
+            background-color: #164E31;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 2px 6px rgba(22, 78, 49, 0.22);
+        }
 
-    .code-input:hover {
-      border-color: #64748b;
-    }
+        .btn-primary-forest:hover {
+            background-color: #0F3823;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.16),
+                0 4px 12px rgba(22, 78, 49, 0.28);
+        }
 
-    .code-input:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
-    }
+        /* Hiệu ứng chuyển động nhẹ khi sinh mã mới */
+        @keyframes codePop {
+            0% {
+                opacity: 0.4;
+                transform: translateY(2px) scale(0.985);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
 
-    .actions {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    .status {
-      font-size: 13px;
-      color: #475569;
-    }
-
-    .btn-test {
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #ffffff;
-      background-color: #2563eb;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background-color 0.15s ease;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    .btn-test:hover {
-      background-color: #1d4ed8;
-    }
-
-    .test-panel {
-      width: 100%;
-      background-color: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .test-panel.show {
-      display: flex;
-    }
-
-    .summary {
-      font-size: 13px;
-      font-weight: 600;
-      font-family: system-ui, -apple-system, sans-serif;
-      color: #15803d;
-    }
-
-    .summary.has-dup {
-      color: #b91c1c;
-    }
-
-    .code-list {
-      list-style: none;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 6px;
-      max-height: 260px;
-      overflow-y: auto;
-      font-size: 12px;
-    }
-
-    .code-list li {
-      padding: 5px 8px;
-      background-color: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      color: #1e293b;
-    }
-  </style>
+        .animate-code-pop {
+            animation: codePop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
 </head>
-<body>
-  <div class="container">
-    <input
-      id="codeBox"
-      class="code-input"
-      type="text"
-      readonly
-      aria-label="Mã được sinh tự động"
-    />
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <div class="actions">
-      <div id="status" class="status">Nhấn vào ô để sao chép mã</div>
-      <button id="test20Btn" class="btn-test" type="button">Test 20 lần</button>
-    </div>
+    <!-- Thẻ card chính căn giữa màn hình -->
+    <main class="w-full max-w-[440px] bg-white rounded-[16px] warehouse-card p-6 sm:p-8 transition-all">
 
-    <div id="testPanel" class="test-panel">
-      <div id="summary" class="summary"></div>
-      <ul id="codeList" class="code-list"></ul>
-    </div>
-  </div>
+        <!-- Hàng trên cùng: Badge thương hiệu Greenlara Cosmetics kèm chấm xanh nhịp thở -->
+        <div class="flex items-center justify-between mb-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#164E31]/[0.06] border border-[#164E31]/15">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#164E31] opacity-60"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-[#164E31]"></span>
+                </span>
+                <span class="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#164E31]">
+                    GREENLARA COSMETICS
+                </span>
+            </div>
 
-  <script>
-    function pad(num, size = 2) {
-      return String(num).padStart(size, "0");
-    }
+            <!-- Icon định danh kho vận tối giản -->
+            <div class="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#64748B] flex items-center justify-center" aria-hidden="true">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                    <path d="m3.3 7 8.7 5 8.7-5"/>
+                    <path d="M12 22V12"/>
+                </svg>
+            </div>
+        </div>
 
-    // Sinh chuỗi ký tự ngẫu nhiên từ crypto API
-    function generateRandomString(length = 8) {
-      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-      const randomValues = new Uint32Array(length);
-      crypto.getRandomValues(randomValues);
+        <!-- Tiêu đề chính -->
+        <div class="mb-5">
+            <h1 class="text-[22px] sm:text-[24px] font-bold tracking-tight text-[#0F172A] leading-snug">
+                Mã phiếu của bạn
+            </h1>
+        </div>
 
-      let randomStr = "";
-      for (let i = 0; i < length; i++) {
-        randomStr += chars[randomValues[i] % chars.length];
-      }
-      return randomStr;
-    }
+        <!-- Khung hiển thị mã phiếu DXLM-YYYYMMDD-XXXX -->
+        <div
+            id="codeContainer"
+            onclick="copyCode()"
+            role="button"
+            tabindex="0"
+            aria-label="Sao chép mã phiếu"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyCode();}"
+            class="group relative flex items-center justify-between gap-3 w-full px-4 py-4 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9]/80 border border-[#CBD5E1] hover:border-[#164E31] transition-all duration-150 cursor-pointer select-all"
+        >
+            <!-- Chuỗi mã phiếu -->
+            <span
+                id="ticketCode"
+                class="font-mono-code text-[19px] sm:text-[21px] font-bold tracking-[0.04em] text-[#164E31] truncate"
+            >
+                DXLM-20261211-A7K9
+            </span>
 
-    // Mã hóa (thời gian + chuỗi ngẫu nhiên) thành đúng 4 ký tự chữ & số (0-9, A-Z)
-    function encodeCombinedTo4Chars(combinedInput) {
-      let hash = 0x811c9dc5; // FNV-1a 32-bit offset basis
-      for (let i = 0; i < combinedInput.length; i++) {
-        hash ^= combinedInput.charCodeAt(i);
-        hash = Math.imul(hash, 0x01000193);
-      }
-      const unsignedHash = hash >>> 0;
-      // 36^4 = 1,679,616 -> luôn ra đúng 4 ký tự base36
-      return (unsignedHash % (36 ** 4))
-        .toString(36)
-        .toUpperCase()
-        .padStart(4, "0");
-    }
+            <!-- Nút icon sao chép nhanh tích hợp bên phải khung -->
+            <span
+                id="inlineCopyBadge"
+                class="shrink-0 w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] group-hover:border-[#164E31]/30 text-[#475569] group-hover:text-[#164E31] flex items-center justify-center shadow-sm transition-colors"
+                title="Sao chép nhanh"
+            >
+                <!-- Icon copy mặc định -->
+                <svg id="inlineCopyIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <!-- Icon check khi đã sao chép -->
+                <svg id="inlineCheckIcon" class="w-4 h-4 text-[#164E31] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+            </span>
+        </div>
 
-    function generateDXLMCode() {
-      const now = new Date();
+        <!-- Dòng thông tin thời gian cấp phiếu chính xác tới từng giây -->
+        <div class="mt-3.5 mb-6 flex items-center gap-2 text-[13px] text-[#475569]">
+            <svg class="w-3.5 h-3.5 text-[#64748B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <p id="issuedTimestamp" class="font-medium">
+                Ngày cấp: 11/12/2026 vào lúc 00:00:00
+            </p>
+        </div>
 
-      const yyyy = now.getFullYear();
-      const mm = pad(now.getMonth() + 1);
-      const dd = pad(now.getDate());
-      const HH = pad(now.getHours());
-      const MM = pad(now.getMinutes());
-      const SS = pad(now.getSeconds());
-      const SSS = pad(now.getMilliseconds(), 3);
+        <!-- Cụm 2 nút hành động -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Nút chính: Sao chép mã -->
+            <button
+                id="copyBtn"
+                type="button"
+                onclick="copyCode()"
+                class="btn-primary-forest w-full py-3 px-4 rounded-xl text-white font-semibold text-[14px] inline-flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.99] cursor-pointer"
+            >
+                <svg id="btnCopyIcon" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <svg id="btnCheckIcon" class="w-4 h-4 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span id="copyBtnText">Sao chép mã</span>
+            </button>
 
-      const yyyymmdd = `${yyyy}${mm}${dd}`;
-      const fullTimestamp = `${yyyymmdd}${HH}${MM}${SS}${SSS}`;
-      const randomPart = generateRandomString(8);
+            <!-- Nút phụ: Tạo mã khác -->
+            <button
+                id="refreshBtn"
+                type="button"
+                onclick="generateNewTicket()"
+                class="w-full py-3 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#94A3B8] text-[#334155] font-semibold text-[14px] inline-flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.99] cursor-pointer"
+            >
+                <svg id="refreshIcon" class="w-4 h-4 shrink-0 text-[#475569] transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                    <path d="M21 3v5h-5"/>
+                    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                    <path d="M8 16H3v5"/>
+                </svg>
+                <span>Tạo mã khác</span>
+            </button>
+        </div>
 
-      const xxxx = encodeCombinedTo4Chars(`${fullTimestamp}-${randomPart}`);
+    </main>
 
-      return `DXLM-${yyyymmdd}-${xxxx}`;
-    }
+    <script>
+        const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const DIGITS = '0123456789';
+        const ALL_CHARS = LETTERS + DIGITS;
+        let copyResetTimer = null;
 
-    const codeBox = document.getElementById("codeBox");
-    const statusEl = document.getElementById("status");
-    const test20Btn = document.getElementById("test20Btn");
-    const testPanel = document.getElementById("testPanel");
-    const summaryEl = document.getElementById("summary");
-    const codeListEl = document.getElementById("codeList");
+        /**
+         * Định dạng số 2 chữ số (hoặc độ dài tùy chọn)
+         */
+        function padZero(num, size = 2) {
+            return String(num).padStart(size, '0');
+        }
 
-    // Sinh mã ngay khi truy cập trang
-    codeBox.value = generateDXLMCode();
-    codeBox.select();
+        /**
+         * Hàm băm FNV-1a 32-bit trả về số nguyên dương
+         */
+        function hashFnv1a(input) {
+            let hash = 0x811c9dc5;
+            for (let i = 0; i < input.length; i++) {
+                hash ^= input.charCodeAt(i);
+                hash = Math.imul(hash, 0x01000193);
+            }
+            return hash >>> 0;
+        }
 
-    // Bấm vào ô để sao chép
-    codeBox.addEventListener("click", async () => {
-      codeBox.select();
-      try {
-        await navigator.clipboard.writeText(codeBox.value);
-        statusEl.textContent = "Đã sao chép mã vào clipboard!";
-      } catch {
-        document.execCommand("copy");
-        statusEl.textContent = "Đã sao chép mã!";
-      }
-      setTimeout(() => {
-        statusEl.textContent = "Nhấn vào ô để sao chép mã";
-      }, 2000);
-    });
+        /**
+         * Sinh số ngẫu nhiên từ 0 đến maxExclusive - 1
+         */
+        function randomInt(maxExclusive) {
+            if (maxExclusive <= 0) return 0;
+            if (window.crypto && window.crypto.getRandomValues) {
+                const buf = new Uint32Array(1);
+                const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+                let value = 0;
+                do {
+                    window.crypto.getRandomValues(buf);
+                    value = buf[0];
+                } while (value >= limit);
+                return value % maxExclusive;
+            }
+            return Math.floor(Math.random() * maxExclusive);
+        }
 
-    // Chạy test sinh mã 20 lần liên tục
-    test20Btn.addEventListener("click", () => {
-      const startTime = performance.now();
-      const codes = [];
+        /**
+         * Bước 1: Mã hóa ngày tháng năm giờ phút giây (kèm mili-giây) hiện tại
+         */
+        function encodeCurrentTime(now) {
+            const rawTime = `${now.getFullYear()}${padZero(now.getMonth() + 1)}${padZero(now.getDate())}${padZero(now.getHours())}${padZero(now.getMinutes())}${padZero(now.getSeconds())}${padZero(now.getMilliseconds(), 3)}`;
+            return hashFnv1a(rawTime).toString(36).toUpperCase();
+        }
 
-      for (let i = 0; i < 20; i++) {
-        codes.push(generateDXLMCode());
-      }
+        /**
+         * Bước 2: Sinh chuỗi ngẫu nhiên phía sau để tránh 2 máy truy cập cùng lúc
+         */
+        function generateRandomTail(length = 8) {
+            let tail = '';
+            for (let i = 0; i < length; i++) {
+                tail += ALL_CHARS.charAt(randomInt(ALL_CHARS.length));
+            }
+            return tail;
+        }
 
-      const elapsedMs = (performance.now() - startTime).toFixed(2);
-      const uniqueCount = new Set(codes).size;
-      const hasDuplicates = uniqueCount < codes.length;
+        /**
+         * Bước 3: Kết hợp (thời gian đã mã hóa + chuỗi ngẫu nhiên phía sau) và mã hóa tất cả thành 4 ký tự
+         */
+        function generateMixedSuffix(now, length = 4) {
+            const encodedTime = encodeCurrentTime(now);
+            const randomTail = generateRandomTail(8);
+            const combinedSeed = `${encodedTime}-${randomTail}`;
+            const combinedHash = hashFnv1a(combinedSeed);
 
-      // Cập nhật ô text chính bằng mã cuối cùng vừa sinh
-      codeBox.value = codes[codes.length - 1];
+            // Đảm bảo luôn có ít nhất 1 chữ cái và 1 chữ số trong 4 ký tự cuối
+            const chars = [
+                LETTERS.charAt(randomInt(LETTERS.length)),
+                DIGITS.charAt(randomInt(DIGITS.length))
+            ];
 
-      // Hiển thị kết quả kiểm tra
-      testPanel.classList.add("show");
-      summaryEl.classList.toggle("has-dup", hasDuplicates);
-      summaryEl.textContent = hasDuplicates
-        ? `Phát hiện trùng: ${uniqueCount}/${codes.length} mã duy nhất (${elapsedMs} ms)`
-        : `Thành công: ${uniqueCount}/${codes.length} mã duy nhất, không trùng (${elapsedMs} ms)`;
+            const base36Part = (combinedHash % (36 ** Math.max(1, length - 2)))
+                .toString(36)
+                .toUpperCase()
+                .padStart(Math.max(1, length - 2), '0');
 
-      codeListEl.innerHTML = codes
-        .map((code, idx) => `<li>#${pad(idx + 1)}: <strong>${code}</strong></li>`)
-        .join("");
-    });
-  </script>
+            for (let i = 0; i < base36Part.length && chars.length < length; i++) {
+                chars.push(base36Part[i]);
+            }
+
+            while (chars.length < length) {
+                chars.push(ALL_CHARS.charAt(randomInt(ALL_CHARS.length)));
+            }
+
+            // Fisher-Yates shuffle để trộn đều vị trí chữ và số
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = randomInt(i + 1);
+                [chars[i], chars[j]] = [chars[j], chars[i]];
+            }
+
+            return chars.slice(0, length).join('');
+        }
+
+        /**
+         * Tạo mã phiếu mới DXLM-YYYYMMDD-XXXX và cập nhật thời gian cấp phiếu
+         */
+        function generateNewTicket() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = padZero(now.getMonth() + 1);
+            const dd = padZero(now.getDate());
+            const hh = padZero(now.getHours());
+            const min = padZero(now.getMinutes());
+            const ss = padZero(now.getSeconds());
+
+            const suffix = generateMixedSuffix(now, 4);
+            const fullCode = `DXLM-${yyyy}${mm}${dd}-${suffix}`;
+
+            const codeEl = document.getElementById('ticketCode');
+            const timestampEl = document.getElementById('issuedTimestamp');
+            const refreshIcon = document.getElementById('refreshIcon');
+
+            codeEl.textContent = fullCode;
+            timestampEl.textContent = `Ngày cấp: ${dd}/${mm}/${yyyy} vào lúc ${hh}:${min}:${ss}`;
+
+            codeEl.classList.remove('animate-code-pop');
+            void codeEl.offsetWidth;
+            codeEl.classList.add('animate-code-pop');
+
+            refreshIcon.style.transform = 'rotate(180deg)';
+            setTimeout(() => {
+                refreshIcon.style.transform = 'rotate(0deg)';
+            }, 300);
+
+            resetCopyState();
+        }
+
+        /**
+         * Khôi phục trạng thái mặc định cho các nút sao chép
+         */
+        function resetCopyState() {
+            if (copyResetTimer) {
+                clearTimeout(copyResetTimer);
+                copyResetTimer = null;
+            }
+            document.getElementById('copyBtnText').textContent = 'Sao chép mã';
+            document.getElementById('btnCopyIcon').classList.remove('hidden');
+            document.getElementById('btnCheckIcon').classList.add('hidden');
+            document.getElementById('inlineCopyIcon').classList.remove('hidden');
+            document.getElementById('inlineCheckIcon').classList.add('hidden');
+        }
+
+        /**
+         * Sao chép mã phiếu vào clipboard (hỗ trợ cả Clipboard API và fallback execCommand)
+         */
+        function copyCode() {
+            const codeText = document.getElementById('ticketCode').textContent.trim();
+
+            const onCopiedSuccess = () => {
+                if (copyResetTimer) clearTimeout(copyResetTimer);
+
+                document.getElementById('copyBtnText').textContent = 'Đã sao chép!';
+                document.getElementById('btnCopyIcon').classList.add('hidden');
+                document.getElementById('btnCheckIcon').classList.remove('hidden');
+                document.getElementById('inlineCopyIcon').classList.add('hidden');
+                document.getElementById('inlineCheckIcon').classList.remove('hidden');
+
+                copyResetTimer = setTimeout(() => {
+                    resetCopyState();
+                }, 2000);
+            };
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = codeText;
+            tempInput.setAttribute('readonly', '');
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+
+            try {
+                const ok = document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                if (ok) {
+                    onCopiedSuccess();
+                    return;
+                }
+            } catch (err) {
+                document.body.removeChild(tempInput);
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(codeText).then(onCopiedSuccess).catch(() => {});
+            }
+        }
+
+        // Khởi tạo mã phiếu ngay khi trang vừa tải xong
+        window.addEventListener('DOMContentLoaded', generateNewTicket);
+    </script>
 </body>
 </html>
