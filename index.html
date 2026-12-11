@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DXLM Code Generator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #f4f6f9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .code-input {
+      width: 100%;
+      padding: 16px 20px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-align: center;
+      color: #111827;
+      background-color: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .code-input:hover {
+      border-color: #64748b;
+    }
+
+    .code-input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+    }
+
+    .status {
+      font-size: 12px;
+      color: #64748b;
+      min-height: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <input
+      id="codeBox"
+      class="code-input"
+      type="text"
+      readonly
+      aria-label="Mã được sinh tự động"
+    />
+    <div id="status" class="status">Nhấn vào ô để sao chép mã</div>
+  </div>
+
+  <script>
+    function pad(num, size = 2) {
+      return String(num).padStart(size, "0");
+    }
+
+    // Sinh chuỗi ký tự ngẫu nhiên từ crypto API
+    function generateRandomString(length = 8) {
+      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      const randomValues = new Uint32Array(length);
+      crypto.getRandomValues(randomValues);
+
+      let randomStr = "";
+      for (let i = 0; i < length; i++) {
+        randomStr += chars[randomValues[i] % chars.length];
+      }
+      return randomStr;
+    }
+
+    // Mã hóa (thời gian + chuỗi ngẫu nhiên) thành đúng 4 ký tự chữ & số (0-9, A-Z)
+    function encodeCombinedTo4Chars(combinedInput) {
+      let hash = 0x811c9dc5; // FNV-1a 32-bit offset basis
+      for (let i = 0; i < combinedInput.length; i++) {
+        hash ^= combinedInput.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+      }
+      const unsignedHash = hash >>> 0;
+      // 36^4 = 1,679,616 -> luôn ra đúng 4 ký tự base36
+      return (unsignedHash % (36 ** 4))
+        .toString(36)
+        .toUpperCase()
+        .padStart(4, "0");
+    }
+
+    function generateDXLMCode() {
+      const now = new Date();
+
+      const yyyy = now.getFullYear();
+      const mm = pad(now.getMonth() + 1);
+      const dd = pad(now.getDate());
+      const HH = pad(now.getHours());
+      const MM = pad(now.getMinutes());
+      const SS = pad(now.getSeconds());
+      const SSS = pad(now.getMilliseconds(), 3);
+
+      const yyyymmdd = `${yyyy}${mm}${dd}`;
+      const fullTimestamp = `${yyyymmdd}${HH}${MM}${SS}${SSS}`;
+      const randomPart = generateRandomString(8);
+
+      // Kết hợp thời gian + chuỗi ngẫu nhiên rồi mã hóa ra 4 ký tự xxxx
+      const xxxx = encodeCombinedTo4Chars(`${fullTimestamp}-${randomPart}`);
+
+      return `DXLM-${yyyymmdd}-${xxxx}`;
+    }
+
+    const codeBox = document.getElementById("codeBox");
+    const statusEl = document.getElementById("status");
+
+    // Sinh mã ngay khi truy cập trang
+    codeBox.value = generateDXLMCode();
+    codeBox.select();
+
+    // Bấm vào ô để sao chép
+    codeBox.addEventListener("click", async () => {
+      codeBox.select();
+      try {
+        await navigator.clipboard.writeText(codeBox.value);
+        statusEl.textContent = "Đã sao chép mã vào clipboard!";
+      } catch {
+        document.execCommand("copy");
+        statusEl.textContent = "Đã sao chép mã!";
+      }
+      setTimeout(() => {
+        statusEl.textContent = "Nhấn vào ô để sao chép mã";
+      }, 2000);
+    });
+  </script>
+</body>
+</html>
