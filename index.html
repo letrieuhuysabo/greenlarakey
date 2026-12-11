@@ -84,9 +84,9 @@
 </head>
 <body class="min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <!-- Màn hình phủ kín toàn bộ khi đạt giới hạn 1.000.000 mã trong ngày -->
+    <!-- Màn hình phủ kín toàn bộ khi số mã trong giờ vượt qua giới hạn cấu hình -->
     <div
-        id="dailyLimitOverlay"
+        id="hourlyLimitOverlay"
         aria-live="assertive"
         class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-[#0F172A]"
     >
@@ -99,15 +99,15 @@
                 </svg>
             </div>
             <h2 class="text-[20px] font-bold tracking-tight text-[#0F172A]">
-                Đã hết mã trong ngày
+                Đã hết mã trong giờ
             </h2>
             <p class="mt-2.5 text-[14px] text-[#475569] leading-relaxed">
-                Đã hết mã trong ngày, vui lòng liên hệ Dương Duy hoặc Triệu Huy để xử lý.
+                Đã hết mã trong giờ, vui lòng liên hệ Dương Duy hoặc Triệu Huy để xử lý.
             </p>
         </div>
     </div>
 
-    <!-- Màn hình phủ bên ngoài ứng dụng đang bảo trì (bật/tắt theo biến MAINTENANCE_MODE, tắt bằng phím B) -->
+    <!-- Màn hình phủ bên ngoài ứng dụng đang bảo trì -->
     <div
         id="maintenanceOverlay"
         aria-live="polite"
@@ -126,6 +126,193 @@
                 Ứng dụng tạm ngưng phục vụ để nâng cấp và đồng bộ dữ liệu. Vui lòng quay lại sau.
             </p>
         </div>
+    </div>
+
+    <!-- Modal ẩn: Nhập mã admin (Ctrl + B) -->
+    <div
+        id="adminAuthModal"
+        class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+    >
+        <div class="w-full max-w-[360px] bg-white rounded-[16px] warehouse-card p-6">
+            <h2 class="text-[18px] font-bold text-[#0F172A]">Xác thực quản trị</h2>
+            <p class="mt-1 text-[13px] text-[#64748B]">Nhập mã quản trị để xem thống kê theo khung giờ.</p>
+            <input
+                id="adminCodeInput"
+                type="password"
+                autocomplete="off"
+                placeholder="Nhập mã..."
+                class="mt-4 w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] focus:outline-none focus:border-[#164E31] text-[14px]"
+            />
+            <p id="adminAuthError" class="mt-2 text-[12px] font-medium text-red-600 hidden">Mã quản trị không chính xác.</p>
+            <div class="mt-4 flex items-center justify-end gap-2">
+                <button
+                    type="button"
+                    onclick="closeAdminAuthModal()"
+                    class="px-3.5 py-2 rounded-xl border border-[#CBD5E1] text-[13px] font-semibold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                >
+                    Đóng
+                </button>
+                <button
+                    type="button"
+                    onclick="verifyAdminCode()"
+                    class="btn-primary-forest px-4 py-2 rounded-xl text-white text-[13px] font-semibold cursor-pointer"
+                >
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal báo cáo thống kê số mã từng máy theo khung giờ -->
+    <div
+        id="hourlyReportModal"
+        class="fixed inset-0 z-[75] hidden items-center justify-center p-4 bg-[#0F172A]/65 backdrop-blur-xs"
+    >
+        <div class="w-full max-w-[480px] bg-white rounded-[16px] warehouse-card p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-[18px] font-bold text-[#0F172A]">Báo cáo tạo mã theo giờ</h2>
+                    <p id="reportDateLabel" class="text-[12.5px] text-[#64748B]">Ngày: --/--/----</p>
+                </div>
+                <button
+                    type="button"
+                    onclick="closeHourlyReportModal()"
+                    class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[12.5px] font-semibold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                >
+                    Đóng
+                </button>
+            </div>
+
+            <!-- Cấu hình hệ thống: Maintenance Mode & Hourly Limit -->
+            <div class="mb-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-[12.5px] font-medium text-[#334155]">
+                        Maintenance Mode:
+                        <span id="adminMaintenanceStatusText" class="font-bold text-[#0F172A]">Tắt</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button
+                            id="btnEnableMaintenance"
+                            type="button"
+                            onclick="setSystemMaintenanceMode(true)"
+                            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                            Bật bảo trì
+                        </button>
+                        <button
+                            id="btnDisableMaintenance"
+                            type="button"
+                            onclick="setSystemMaintenanceMode(false)"
+                            class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#334155] text-[12px] font-semibold cursor-pointer"
+                        >
+                            Tắt bảo trì
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                    <label for="adminHourlyLimitInput" class="text-[12.5px] font-medium text-[#334155] shrink-0">
+                        Giới hạn mã / giờ:
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input
+                            id="adminHourlyLimitInput"
+                            type="number"
+                            min="0"
+                            step="1"
+                            class="w-28 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] bg-white font-mono-code text-[13px] font-semibold text-[#0F172A] focus:outline-none focus:border-[#164E31]"
+                        />
+                        <button
+                            type="button"
+                            onclick="saveSystemHourlyLimit()"
+                            class="btn-primary-forest px-3 py-1.5 rounded-lg text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                            Lưu limit
+                        </button>
+                    </div>
+                </div>
+                <p id="adminConfigFeedback" class="text-[11.5px] font-medium text-[#164E31] hidden"></p>
+            </div>
+
+            <!-- Cụm nút điều khiển hiển thị số máy trên tất cả các máy -->
+            <div class="mb-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[12.5px] font-medium text-[#334155]">
+                    Hiển thị số ở góc dưới các máy:
+                </span>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="setBroadcastDeviceBadge(true)"
+                        class="btn-primary-forest px-3 py-1.5 rounded-lg text-white text-[12px] font-semibold cursor-pointer"
+                    >
+                        Hiện trên các máy
+                    </button>
+                    <button
+                        type="button"
+                        onclick="setBroadcastDeviceBadge(false)"
+                        class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#334155] text-[12px] font-semibold cursor-pointer"
+                    >
+                        Tắt trên các máy
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 mb-4">
+                <label for="reportHourSelect" class="text-[13px] font-semibold text-[#334155] shrink-0">
+                    Khung giờ:
+                </label>
+                <select
+                    id="reportHourSelect"
+                    onchange="loadHourlyDeviceReport()"
+                    class="flex-1 px-3 py-2 rounded-xl border border-[#CBD5E1] bg-white text-[13.5px] font-medium text-[#0F172A] focus:outline-none focus:border-[#164E31]"
+                ></select>
+            </div>
+
+            <div id="reportTableWrap" class="max-h-[240px] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                <table class="w-full text-left border-collapse text-[13px]">
+                    <thead>
+                        <tr class="border-b border-[#E2E8F0] bg-[#F1F5F9] text-[#475569]">
+                            <th class="py-2.5 px-3.5 font-semibold">Máy</th>
+                            <th class="py-2.5 px-3.5 font-semibold text-right">Số mã đã tạo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody" class="divide-y divide-[#E2E8F0]">
+                        <tr>
+                            <td colspan="2" class="py-4 px-3.5 text-center text-[#64748B]">Đang tải dữ liệu...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hộp thoại nhỏ ở góc dưới màn hình hiển thị số của máy hiện tại (không tự biến mất, có nút tắt) -->
+    <div
+        id="deviceNumberToast"
+        aria-live="polite"
+        class="fixed bottom-4 right-4 z-[80] hidden items-center gap-3.5 px-4 py-3 rounded-2xl bg-white warehouse-card border border-[#CBD5E1]"
+    >
+        <div class="w-9 h-9 rounded-xl bg-[#164E31]/[0.08] border border-[#164E31]/15 text-[#164E31] flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
+                <path d="M12 18h.01"/>
+            </svg>
+        </div>
+        <div class="pr-1">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                Số máy hiện tại
+            </p>
+            <p id="deviceBadgeNumberText" class="font-mono-code text-[18px] font-bold text-[#164E31] leading-tight">
+                Máy #--
+            </p>
+        </div>
+        <button
+            type="button"
+            onclick="dismissDeviceNumberToast()"
+            class="px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[12.5px] font-semibold text-[#334155] cursor-pointer shrink-0"
+        >
+            Tắt
+        </button>
     </div>
 
     <!-- Thẻ card chính căn giữa màn hình -->
@@ -253,50 +440,10 @@
 
     </main>
 
-    <script>
-        // Đặt thành true để bật bảng bảo trì, false để ẩn bảng bảo trì
-        const MAINTENANCE_MODE = false;
-
-        (function () {
-            function applyMaintenanceVisibility() {
-                const overlay = document.getElementById('maintenanceOverlay');
-                if (!overlay) return;
-                if (MAINTENANCE_MODE) {
-                    overlay.classList.remove('hidden');
-                    overlay.classList.add('flex');
-                } else {
-                    overlay.classList.add('hidden');
-                    overlay.classList.remove('flex');
-                }
-            }
-
-            function dismissMaintenanceOverlay(event) {
-                const target = event.target;
-                if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
-                    return;
-                }
-                if (event.key && event.key.toLowerCase() === 'b') {
-                    const overlay = document.getElementById('maintenanceOverlay');
-                    if (overlay) {
-                        overlay.classList.add('hidden');
-                        overlay.classList.remove('flex');
-                    }
-                }
-            }
-
-            if (document.readyState === 'loading') {
-                window.addEventListener('DOMContentLoaded', applyMaintenanceVisibility);
-            } else {
-                applyMaintenanceVisibility();
-            }
-
-            window.addEventListener('keydown', dismissMaintenanceOverlay);
-        })();
-    </script>
-
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-        import { getDatabase, ref, get, set, push, runTransaction, onValue } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
+        import { getDatabase, ref, get, set, push, runTransaction, onValue, off } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js';
+        import { MAINTENANCE_MODE as DEFAULT_MAINTENANCE_MODE, HOURLY_LIMIT as DEFAULT_HOURLY_LIMIT } from './config.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyDBTx76GSkAp8wDx8TFm99KXiRqkkEN0CI",
@@ -309,36 +456,300 @@
             measurementId: "G-T3FHQJ16Z3"
         };
 
-        const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const DIGITS = '0123456789';
-        const ALL_CHARS = LETTERS + DIGITS;
+        const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const RANDOM_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         const COOLDOWN_MS = 1000;
-        const DAILY_LIMIT = 1000000;
         const LAST_GEN_STORAGE_KEY = 'DXLM_LAST_GENERATED_AT_MS';
+        const DEVICE_ID_STORAGE_KEY = 'DXLM_DEVICE_NUMBER';
+        const DISMISSED_BADGE_SIGNAL_KEY = 'DXLM_DISMISSED_BADGE_SIGNAL';
+        const ADMIN_SECRET = 'huysabo';
+
+        let activeMaintenanceMode = Boolean(DEFAULT_MAINTENANCE_MODE);
+        let activeHourlyLimit = Number.isFinite(Number(DEFAULT_HOURLY_LIMIT)) ? Number(DEFAULT_HOURLY_LIMIT) : 20000;
+        let latestHourlyCount = 0;
 
         let copyResetTimer = null;
         let isGenerating = false;
-        let isDailyLimitReached = false;
+        let isHourlyLimitReached = false;
+        let watchedHourPath = null;
+        let watchedHourCallback = null;
         let db = null;
+        let currentDeviceNumber = null;
+        let currentActiveSignalId = null;
 
         function padZero(num, size = 2) {
             return String(num).padStart(size, '0');
         }
 
-        function getTodayDateKey(now = new Date()) {
+        function syncAdminConfigUI() {
+            const statusText = document.getElementById('adminMaintenanceStatusText');
+            const limitInput = document.getElementById('adminHourlyLimitInput');
+
+            if (statusText) {
+                statusText.textContent = activeMaintenanceMode ? 'Đang bật' : 'Đang tắt';
+                statusText.className = activeMaintenanceMode
+                    ? 'font-bold text-amber-700'
+                    : 'font-bold text-[#164E31]';
+            }
+
+            if (limitInput && document.activeElement !== limitInput) {
+                limitInput.value = String(activeHourlyLimit);
+            }
+        }
+
+        function showAdminConfigFeedback(msg, isError = false) {
+            const el = document.getElementById('adminConfigFeedback');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = isError
+                ? 'text-[11.5px] font-medium text-red-600'
+                : 'text-[11.5px] font-medium text-[#164E31]';
+            el.classList.remove('hidden');
+        }
+
+        function applyMaintenanceVisibility() {
+            const overlay = document.getElementById('maintenanceOverlay');
+            if (!overlay) return;
+            if (activeMaintenanceMode) {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            } else {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+            syncAdminConfigUI();
+        }
+
+        function evaluateHourlyLimitLock() {
+            setHourlyLimitLocked(Number(latestHourlyCount || 0) > activeHourlyLimit);
+        }
+
+        async function setSystemMaintenanceMode(enabled) {
+            const nextVal = Boolean(enabled);
+            activeMaintenanceMode = nextVal;
+            applyMaintenanceVisibility();
+
+            if (!db) {
+                showAdminConfigFeedback('Đã cập nhật cục bộ (chưa kết nối Firebase).');
+                return;
+            }
+
+            try {
+                await set(ref(db, 'systemConfig/maintenanceMode'), nextVal);
+                showAdminConfigFeedback(nextVal ? 'Đã bật Maintenance Mode cho toàn hệ thống.' : 'Đã tắt Maintenance Mode.');
+            } catch (err) {
+                console.error('Lỗi cập nhật maintenanceMode:', err);
+                showAdminConfigFeedback('Không lưu được Maintenance Mode lên Firebase.', true);
+            }
+        }
+
+        async function saveSystemHourlyLimit() {
+            const input = document.getElementById('adminHourlyLimitInput');
+            if (!input) return;
+
+            const parsed = Number(input.value);
+            if (!Number.isInteger(parsed) || parsed < 0) {
+                showAdminConfigFeedback('Vui lòng nhập số nguyên lớn hơn hoặc bằng 0.', true);
+                return;
+            }
+
+            activeHourlyLimit = parsed;
+            syncAdminConfigUI();
+            evaluateHourlyLimitLock();
+
+            if (!db) {
+                showAdminConfigFeedback(`Đã cập nhật giới hạn cục bộ: ${parsed} mã/giờ.`);
+                return;
+            }
+
+            try {
+                await set(ref(db, 'systemConfig/hourlyLimit'), parsed);
+                showAdminConfigFeedback(`Đã lưu giới hạn mới: ${parsed} mã/giờ.`);
+            } catch (err) {
+                console.error('Lỗi cập nhật hourlyLimit:', err);
+                showAdminConfigFeedback('Không lưu được giới hạn mới lên Firebase.', true);
+            }
+        }
+
+        function watchSystemConfigOnFirebase() {
+            if (!db) return;
+
+            onValue(ref(db, 'systemConfig/maintenanceMode'), (snap) => {
+                if (snap.exists()) {
+                    activeMaintenanceMode = Boolean(snap.val());
+                } else {
+                    activeMaintenanceMode = Boolean(DEFAULT_MAINTENANCE_MODE);
+                }
+                applyMaintenanceVisibility();
+            });
+
+            onValue(ref(db, 'systemConfig/hourlyLimit'), (snap) => {
+                if (snap.exists()) {
+                    const val = Number(snap.val());
+                    if (Number.isFinite(val) && val >= 0) {
+                        activeHourlyLimit = val;
+                    }
+                } else {
+                    activeHourlyLimit = Number.isFinite(Number(DEFAULT_HOURLY_LIMIT)) ? Number(DEFAULT_HOURLY_LIMIT) : 20000;
+                }
+                syncAdminConfigUI();
+                evaluateHourlyLimitLock();
+            });
+        }
+
+        function getDateAndHourKeys(now = new Date()) {
             const yyyy = now.getFullYear();
             const mm = padZero(now.getMonth() + 1);
             const dd = padZero(now.getDate());
-            return `${yyyy}${mm}${dd}`;
+            const hh = padZero(now.getHours());
+            return {
+                dateKey: `${yyyy}${mm}${dd}`,
+                hourKey: hh,
+                createdDate: `${dd}/${mm}/${yyyy}`,
+                createdTime: `${hh}:${padZero(now.getMinutes())}:${padZero(now.getSeconds())}`
+            };
         }
 
-        function setDailyLimitLocked(locked) {
-            isDailyLimitReached = Boolean(locked);
-            const overlay = document.getElementById('dailyLimitOverlay');
+        function getDismissedBadgeSignalId() {
+            try {
+                return window.localStorage.getItem(DISMISSED_BADGE_SIGNAL_KEY) || '';
+            } catch (err) {
+                return '';
+            }
+        }
+
+        function setDismissedBadgeSignalId(signalId) {
+            try {
+                if (signalId) {
+                    window.localStorage.setItem(DISMISSED_BADGE_SIGNAL_KEY, String(signalId));
+                } else {
+                    window.localStorage.removeItem(DISMISSED_BADGE_SIGNAL_KEY);
+                }
+            } catch (err) {}
+        }
+
+        function updateDeviceBadgeLabel() {
+            const labelEl = document.getElementById('deviceBadgeNumberText');
+            if (!labelEl) return;
+            labelEl.textContent = currentDeviceNumber ? `Máy #${currentDeviceNumber}` : 'Máy #--';
+        }
+
+        function isDeviceToastVisible() {
+            const toast = document.getElementById('deviceNumberToast');
+            return Boolean(toast && !toast.classList.contains('hidden'));
+        }
+
+        function showDeviceNumberToast() {
+            const toast = document.getElementById('deviceNumberToast');
+            if (!toast) return;
+            updateDeviceBadgeLabel();
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+        }
+
+        function hideDeviceNumberToast() {
+            const toast = document.getElementById('deviceNumberToast');
+            if (!toast) return;
+            toast.classList.add('hidden');
+            toast.classList.remove('flex');
+        }
+
+        function dismissDeviceNumberToast() {
+            if (currentActiveSignalId) {
+                setDismissedBadgeSignalId(currentActiveSignalId);
+            }
+            hideDeviceNumberToast();
+        }
+
+        async function setBroadcastDeviceBadge(visible) {
+            if (!db) return;
+            if (visible) {
+                const signalId = `${Date.now()}_${randomInt(100000)}`;
+                await set(ref(db, 'deviceBadgeBroadcast'), {
+                    visible: true,
+                    signalId,
+                    updatedAt: Date.now()
+                });
+            } else {
+                await set(ref(db, 'deviceBadgeBroadcast'), {
+                    visible: false,
+                    signalId: null,
+                    updatedAt: Date.now()
+                });
+            }
+        }
+
+        function watchDeviceBadgeBroadcast() {
+            if (!db) return;
+            onValue(ref(db, 'deviceBadgeBroadcast'), (snap) => {
+                const data = snap.val();
+                if (!data || !data.visible || !data.signalId) {
+                    currentActiveSignalId = null;
+                    hideDeviceNumberToast();
+                    return;
+                }
+
+                const signalId = String(data.signalId);
+                currentActiveSignalId = signalId;
+
+                const dismissedSignalId = getDismissedBadgeSignalId();
+                if (dismissedSignalId === signalId) {
+                    hideDeviceNumberToast();
+                    return;
+                }
+
+                if (!isDeviceToastVisible()) {
+                    showDeviceNumberToast();
+                } else {
+                    updateDeviceBadgeLabel();
+                }
+            });
+        }
+
+        /**
+         * Cấp số định danh cho máy khi truy cập lần đầu thông qua biến đếm trên Firebase
+         */
+        async function ensureDeviceNumber() {
+            try {
+                const saved = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+                const parsedSaved = Number(saved);
+                if (Number.isInteger(parsedSaved) && parsedSaved > 0) {
+                    currentDeviceNumber = parsedSaved;
+                    updateDeviceBadgeLabel();
+                    return currentDeviceNumber;
+                }
+            } catch (err) {}
+
+            if (!db) {
+                currentDeviceNumber = 1;
+                updateDeviceBadgeLabel();
+                return currentDeviceNumber;
+            }
+
+            const counterRef = ref(db, 'deviceCounter/nextId');
+            const txResult = await runTransaction(counterRef, (currentVal) => {
+                const prev = Number(currentVal || 0);
+                return prev + 1;
+            });
+
+            const assignedNumber = Number(txResult.snapshot?.val() || 1);
+            currentDeviceNumber = assignedNumber > 0 ? assignedNumber : 1;
+            updateDeviceBadgeLabel();
+
+            try {
+                window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, String(currentDeviceNumber));
+            } catch (err) {}
+
+            return currentDeviceNumber;
+        }
+
+        function setHourlyLimitLocked(locked) {
+            isHourlyLimitReached = Boolean(locked);
+            const overlay = document.getElementById('hourlyLimitOverlay');
             const refreshBtn = document.getElementById('refreshBtn');
 
             if (overlay) {
-                if (isDailyLimitReached) {
+                if (isHourlyLimitReached) {
                     overlay.classList.remove('hidden');
                     overlay.classList.add('flex');
                 } else {
@@ -348,8 +759,8 @@
             }
 
             if (refreshBtn) {
-                refreshBtn.disabled = isDailyLimitReached;
-                if (isDailyLimitReached) {
+                refreshBtn.disabled = isHourlyLimitReached;
+                if (isHourlyLimitReached) {
                     refreshBtn.classList.add('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
                 } else {
                     refreshBtn.classList.remove('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
@@ -357,22 +768,22 @@
             }
         }
 
-        function watchDailyLimitOnFirebase(dateKey) {
+        function watchHourlyLimitOnFirebase(dateKey, hourKey) {
             if (!db) return;
-            const countRef = ref(db, `dailyCounts/${dateKey}/count`);
-            onValue(countRef, (snap) => {
-                const count = Number(snap.val() || 0);
-                setDailyLimitLocked(count >= DAILY_LIMIT);
-            });
-        }
+            const nextPath = `hourlyCounts/${dateKey}/${hourKey}/count`;
+            if (watchedHourPath === nextPath && watchedHourCallback) return;
 
-        function hashFnv1a(input) {
-            let hash = 0x811c9dc5;
-            for (let i = 0; i < input.length; i++) {
-                hash ^= input.charCodeAt(i);
-                hash = Math.imul(hash, 0x01000193);
+            if (watchedHourPath && watchedHourCallback) {
+                off(ref(db, watchedHourPath), 'value', watchedHourCallback);
             }
-            return hash >>> 0;
+
+            watchedHourPath = nextPath;
+            const countRef = ref(db, nextPath);
+            watchedHourCallback = (snap) => {
+                latestHourlyCount = Number(snap.val() || 0);
+                evaluateHourlyLimitLock();
+            };
+            onValue(countRef, watchedHourCallback);
         }
 
         function randomInt(maxExclusive) {
@@ -390,49 +801,16 @@
             return Math.floor(Math.random() * maxExclusive);
         }
 
-        function getTimeString(now) {
-            return `${now.getFullYear()}${padZero(now.getMonth() + 1)}${padZero(now.getDate())}${padZero(now.getHours())}${padZero(now.getMinutes())}${padZero(now.getSeconds())}${padZero(now.getMilliseconds(), 3)}`;
-        }
+        function generateFourCharSuffix(now) {
+            const hours = now.getHours();
+            const firstChar = ALPHABET.charAt(hours % ALPHABET.length);
 
-        function generateRandomTail(length = 8) {
-            let tail = '';
-            for (let i = 0; i < length; i++) {
-                tail += ALL_CHARS.charAt(randomInt(ALL_CHARS.length));
-            }
-            return tail;
-        }
-
-        function generateMixedSuffix(now, length = 4) {
-            const timePart = getTimeString(now);
-            const randomTail = generateRandomTail(8);
-
-            const combinedSeed = `${timePart}::${randomTail}`;
-            const combinedHash = hashFnv1a(combinedSeed);
-
-            const chars = [
-                LETTERS.charAt(randomInt(LETTERS.length)),
-                DIGITS.charAt(randomInt(DIGITS.length))
-            ];
-
-            const base36Part = (combinedHash % (36 ** Math.max(1, length - 2)))
-                .toString(36)
-                .toUpperCase()
-                .padStart(Math.max(1, length - 2), '0');
-
-            for (let i = 0; i < base36Part.length && chars.length < length; i++) {
-                chars.push(base36Part[i]);
+            let randomThree = '';
+            for (let i = 0; i < 3; i++) {
+                randomThree += RANDOM_POOL.charAt(randomInt(RANDOM_POOL.length));
             }
 
-            while (chars.length < length) {
-                chars.push(ALL_CHARS.charAt(randomInt(ALL_CHARS.length)));
-            }
-
-            for (let i = chars.length - 1; i > 0; i--) {
-                const j = randomInt(i + 1);
-                [chars[i], chars[j]] = [chars[j], chars[i]];
-            }
-
-            return chars.slice(0, length).join('');
+            return `${firstChar}${randomThree}`;
         }
 
         function getLastGeneratedAtMs() {
@@ -466,7 +844,7 @@
                 }
             } else {
                 refreshIcon.classList.remove('animate-spin-continuous');
-                refreshBtn.disabled = isDailyLimitReached;
+                refreshBtn.disabled = isHourlyLimitReached;
                 refreshBtn.classList.remove('opacity-70', 'cursor-not-allowed');
                 if (!noteText) {
                     statusNote.textContent = '';
@@ -502,29 +880,26 @@
             codeEl.classList.add('animate-code-pop');
         }
 
-        /**
-         * Tăng biến đếm số mã trong ngày trên Firebase:
-         * - Nếu đã >= DAILY_LIMIT (1.000.000): không tăng thêm, khóa toàn bộ máy và trả về { limitReached: true }.
-         * - Ngược lại tăng count lên 1 và trả về { limitReached: false, count }.
-         */
-        async function incrementDailyCountOnFirebase(dateKey) {
+        async function incrementHourlyCountOnFirebase(dateKey, hourKey) {
             if (!db) return { limitReached: false, count: 0 };
 
-            const countRef = ref(db, `dailyCounts/${dateKey}/count`);
+            const countRef = ref(db, `hourlyCounts/${dateKey}/${hourKey}/count`);
             const txResult = await runTransaction(countRef, (currentVal) => {
                 const currentCount = Number(currentVal || 0);
-                if (currentCount >= DAILY_LIMIT) {
+                if (currentCount > activeHourlyLimit) {
                     return currentCount;
                 }
                 return currentCount + 1;
             });
 
             const finalCount = Number(txResult.snapshot?.val() || 0);
-            if (!txResult.committed || finalCount >= DAILY_LIMIT) {
+            latestHourlyCount = finalCount;
+            if (!txResult.committed || finalCount > activeHourlyLimit) {
                 const checkSnap = await get(countRef);
                 const latestCount = Number(checkSnap.val() || finalCount);
-                if (latestCount >= DAILY_LIMIT) {
-                    setDailyLimitLocked(true);
+                latestHourlyCount = latestCount;
+                if (latestCount > activeHourlyLimit) {
+                    setHourlyLimitLocked(true);
                     return { limitReached: true, count: latestCount };
                 }
             }
@@ -532,22 +907,32 @@
             return { limitReached: false, count: finalCount };
         }
 
-        async function checkAndSaveTicketOnFirebase({ dateKey, fullCode, createdDate, createdTime, milisecond, createdAtMs }) {
+        async function incrementDeviceHourlyCountOnFirebase(dateKey, hourKey, deviceNumber) {
+            if (!db || !deviceNumber) return;
+            const deviceCountRef = ref(db, `hourlyDeviceCounts/${dateKey}/${hourKey}/device_${deviceNumber}`);
+            await runTransaction(deviceCountRef, (currentVal) => {
+                return Number(currentVal || 0) + 1;
+            });
+        }
+
+        async function checkAndSaveTicketInHourOnFirebase({ dateKey, hourKey, fullCode, createdDate, createdTime, milisecond, createdAtMs, deviceNumber }) {
             if (!db) return false;
 
-            const ticketRef = ref(db, `tickets/${dateKey}/${fullCode}`);
+            const ticketRef = ref(db, `tickets/${dateKey}/${hourKey}/${fullCode}`);
             const snap = await get(ticketRef);
 
             if (snap.exists()) {
                 const existingData = snap.val() || {};
                 const existingTime = existingData.createdAt || '??:??:??';
-                const dupRef = ref(db, `duplicateLogs/${dateKey}`);
+                const dupRef = ref(db, `duplicateLogs/${dateKey}/${hourKey}`);
 
                 await push(dupRef, {
                     code: fullCode,
                     date: createdDate,
+                    hour: hourKey,
                     duplicatedAt: createdTime,
                     existingCreatedAt: existingTime,
+                    deviceNumber,
                     milisecond,
                     createdAtMs,
                     message: `Mã ${fullCode} bị trùng lúc ${createdTime} với mã được tạo lúc ${existingTime}`
@@ -559,7 +944,9 @@
             await set(ticketRef, {
                 code: fullCode,
                 date: createdDate,
+                hour: hourKey,
                 createdAt: createdTime,
+                createdByDevice: deviceNumber,
                 milisecond,
                 createdAtMs
             });
@@ -568,19 +955,20 @@
         }
 
         async function generateNewTicket() {
-            if (isGenerating || isDailyLimitReached) {
-                if (isDailyLimitReached) setDailyLimitLocked(true);
+            if (isGenerating || isHourlyLimitReached) {
+                if (isHourlyLimitReached) setHourlyLimitLocked(true);
                 return;
             }
 
             const nowCheck = new Date();
-            const todayKey = getTodayDateKey(nowCheck);
-            watchDailyLimitOnFirebase(todayKey);
+            const initKeys = getDateAndHourKeys(nowCheck);
+            watchHourlyLimitOnFirebase(initKeys.dateKey, initKeys.hourKey);
 
             if (db) {
-                const currentCountSnap = await get(ref(db, `dailyCounts/${todayKey}/count`));
-                if (Number(currentCountSnap.val() || 0) >= DAILY_LIMIT) {
-                    setDailyLimitLocked(true);
+                const currentCountSnap = await get(ref(db, `hourlyCounts/${initKeys.dateKey}/${initKeys.hourKey}/count`));
+                latestHourlyCount = Number(currentCountSnap.val() || 0);
+                if (latestHourlyCount > activeHourlyLimit) {
+                    setHourlyLimitLocked(true);
                     return;
                 }
             }
@@ -602,31 +990,26 @@
             }
 
             try {
+                const deviceNumber = await ensureDeviceNumber();
                 let duplicateStreak = 0;
 
                 while (true) {
                     const now = new Date();
-                    const yyyy = now.getFullYear();
-                    const mm = padZero(now.getMonth() + 1);
-                    const dd = padZero(now.getDate());
-                    const hh = padZero(now.getHours());
-                    const min = padZero(now.getMinutes());
-                    const ss = padZero(now.getSeconds());
-                    const ms = now.getMilliseconds();
+                    const { dateKey, hourKey, createdDate, createdTime } = getDateAndHourKeys(now);
+                    watchHourlyLimitOnFirebase(dateKey, hourKey);
 
-                    const dateKey = `${yyyy}${mm}${dd}`;
-                    const createdDate = `${dd}/${mm}/${yyyy}`;
-                    const createdTime = `${hh}:${min}:${ss}`;
-                    const suffix = generateMixedSuffix(now, 4);
+                    const suffix = generateFourCharSuffix(now);
                     const fullCode = `DXLM-${dateKey}-${suffix}`;
 
-                    const isDuplicate = await checkAndSaveTicketOnFirebase({
+                    const isDuplicate = await checkAndSaveTicketInHourOnFirebase({
                         dateKey,
+                        hourKey,
                         fullCode,
                         createdDate,
                         createdTime,
-                        milisecond: ms,
-                        createdAtMs: now.getTime()
+                        milisecond: now.getMilliseconds(),
+                        createdAtMs: now.getTime(),
+                        deviceNumber
                     });
 
                     if (isDuplicate) {
@@ -641,11 +1024,13 @@
                         continue;
                     }
 
-                    const counterResult = await incrementDailyCountOnFirebase(dateKey);
+                    const counterResult = await incrementHourlyCountOnFirebase(dateKey, hourKey);
                     if (counterResult.limitReached) {
                         setGeneratingSpinner(false, '');
                         return;
                     }
+
+                    await incrementDeviceHourlyCountOnFirebase(dateKey, hourKey, deviceNumber);
 
                     renderTicketToUI(fullCode, createdDate, createdTime);
                     setGeneratingSpinner(false, '');
@@ -661,6 +1046,136 @@
                 setGeneratingSpinner(false, '');
             } finally {
                 isGenerating = false;
+            }
+        }
+
+        function openAdminAuthModal() {
+            const modal = document.getElementById('adminAuthModal');
+            const input = document.getElementById('adminCodeInput');
+            const errEl = document.getElementById('adminAuthError');
+            if (!modal || !input) return;
+            input.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 20);
+        }
+
+        function closeAdminAuthModal() {
+            const modal = document.getElementById('adminAuthModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function populateHourSelect(selectedHourKey) {
+            const select = document.getElementById('reportHourSelect');
+            if (!select) return;
+            if (select.options.length === 0) {
+                for (let h = 0; h < 24; h++) {
+                    const hh = padZero(h);
+                    const opt = document.createElement('option');
+                    opt.value = hh;
+                    opt.textContent = `${hh}:00 - ${hh}:59`;
+                    select.appendChild(opt);
+                }
+            }
+            if (selectedHourKey) {
+                select.value = selectedHourKey;
+            }
+        }
+
+        async function loadHourlyDeviceReport() {
+            const select = document.getElementById('reportHourSelect');
+            const tbody = document.getElementById('reportTableBody');
+            const dateLabel = document.getElementById('reportDateLabel');
+            if (!select || !tbody) return;
+
+            const now = new Date();
+            const { dateKey, createdDate } = getDateAndHourKeys(now);
+            const hourKey = select.value || padZero(now.getHours());
+
+            if (dateLabel) {
+                dateLabel.textContent = `Ngày: ${createdDate} • Khung giờ: ${hourKey}:00 - ${hourKey}:59`;
+            }
+
+            tbody.innerHTML = `<tr><td colspan="2" class="py-4 px-3.5 text-center text-[#64748B]">Đang tải dữ liệu...</td></tr>`;
+
+            if (!db) {
+                tbody.innerHTML = `<tr><td colspan="2" class="py-4 px-3.5 text-center text-[#64748B]">Chưa kết nối Firebase.</td></tr>`;
+                return;
+            }
+
+            try {
+                const snap = await get(ref(db, `hourlyDeviceCounts/${dateKey}/${hourKey}`));
+                const rawObj = snap.val();
+
+                if (!rawObj || typeof rawObj !== 'object') {
+                    tbody.innerHTML = `<tr><td colspan="2" class="py-4 px-3.5 text-center text-[#64748B]">Chưa có dữ liệu máy nào tạo mã trong khung giờ này.</td></tr>`;
+                    return;
+                }
+
+                const rows = Object.entries(rawObj)
+                    .map(([key, count]) => {
+                        const numMatch = key.match(/^device_(\d+)$/);
+                        const deviceNum = numMatch ? Number(numMatch[1]) : key;
+                        return {
+                            deviceNum,
+                            label: numMatch ? `Máy #${numMatch[1]}` : key,
+                            count: Number(count || 0)
+                        };
+                    })
+                    .sort((a, b) => {
+                        if (typeof a.deviceNum === 'number' && typeof b.deviceNum === 'number') {
+                            return a.deviceNum - b.deviceNum;
+                        }
+                        return String(a.label).localeCompare(String(b.label));
+                    });
+
+                tbody.innerHTML = rows
+                    .map(r => `
+                        <tr class="bg-white">
+                            <td class="py-2.5 px-3.5 font-medium text-[#0F172A]">${r.label}</td>
+                            <td class="py-2.5 px-3.5 font-mono-code font-bold text-right text-[#164E31]">${r.count}</td>
+                        </tr>
+                    `)
+                    .join('');
+            } catch (err) {
+                console.error('Lỗi tải báo cáo theo giờ:', err);
+                tbody.innerHTML = `<tr><td colspan="2" class="py-4 px-3.5 text-center text-red-600">Không tải được dữ liệu báo cáo.</td></tr>`;
+            }
+        }
+
+        function openHourlyReportModal() {
+            const modal = document.getElementById('hourlyReportModal');
+            if (!modal) return;
+            const currentHourKey = padZero(new Date().getHours());
+            populateHourSelect(currentHourKey);
+            syncAdminConfigUI();
+            const fbEl = document.getElementById('adminConfigFeedback');
+            if (fbEl) fbEl.classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            loadHourlyDeviceReport();
+        }
+
+        function closeHourlyReportModal() {
+            const modal = document.getElementById('hourlyReportModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function verifyAdminCode() {
+            const input = document.getElementById('adminCodeInput');
+            const errEl = document.getElementById('adminAuthError');
+            if (!input) return;
+
+            if (input.value === ADMIN_SECRET) {
+                closeAdminAuthModal();
+                openHourlyReportModal();
+            } else if (errEl) {
+                errEl.classList.remove('hidden');
             }
         }
 
@@ -717,13 +1232,44 @@
             }
         }
 
+        window.addEventListener('keydown', (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key && event.key.toLowerCase() === 'b') {
+                event.preventDefault();
+                openAdminAuthModal();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            const authModal = document.getElementById('adminAuthModal');
+            if (authModal && !authModal.classList.contains('hidden') && event.key === 'Enter') {
+                if (document.activeElement && document.activeElement.id === 'adminCodeInput') {
+                    event.preventDefault();
+                    verifyAdminCode();
+                }
+            }
+        });
+
         window.generateNewTicket = generateNewTicket;
         window.copyCode = copyCode;
+        window.closeAdminAuthModal = closeAdminAuthModal;
+        window.verifyAdminCode = verifyAdminCode;
+        window.closeHourlyReportModal = closeHourlyReportModal;
+        window.loadHourlyDeviceReport = loadHourlyDeviceReport;
+        window.setBroadcastDeviceBadge = setBroadcastDeviceBadge;
+        window.dismissDeviceNumberToast = dismissDeviceNumberToast;
+        window.setSystemMaintenanceMode = setSystemMaintenanceMode;
+        window.saveSystemHourlyLimit = saveSystemHourlyLimit;
+
+        applyMaintenanceVisibility();
 
         try {
             const app = initializeApp(firebaseConfig);
             db = getDatabase(app);
-            watchDailyLimitOnFirebase(getTodayDateKey());
+            watchSystemConfigOnFirebase();
+            const nowInit = getDateAndHourKeys(new Date());
+            watchHourlyLimitOnFirebase(nowInit.dateKey, nowInit.hourKey);
+            watchDeviceBadgeBroadcast();
+            ensureDeviceNumber();
         } catch (err) {
             console.warn('Chưa khởi tạo được Firebase, kiểm tra lại firebaseConfig:', err);
         }
