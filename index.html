@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DXLM Code Generator</title>
+  <title>DXLM Code Generator & 20x Test</title>
   <style>
     * {
       box-sizing: border-box;
@@ -23,11 +23,11 @@
 
     .container {
       width: 100%;
-      max-width: 520px;
+      max-width: 560px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
     .code-input {
@@ -55,11 +55,79 @@
       box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
     }
 
-    .status {
-      font-size: 12px;
-      color: #64748b;
-      min-height: 16px;
+    .actions {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .status {
+      font-size: 13px;
+      color: #475569;
+    }
+
+    .btn-test {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: #2563eb;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .btn-test:hover {
+      background-color: #1d4ed8;
+    }
+
+    .test-panel {
+      width: 100%;
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .test-panel.show {
+      display: flex;
+    }
+
+    .summary {
+      font-size: 13px;
+      font-weight: 600;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #15803d;
+    }
+
+    .summary.has-dup {
+      color: #b91c1c;
+    }
+
+    .code-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .code-list li {
+      padding: 5px 8px;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      color: #1e293b;
     }
   </style>
 </head>
@@ -72,7 +140,16 @@
       readonly
       aria-label="Mã được sinh tự động"
     />
-    <div id="status" class="status">Nhấn vào ô để sao chép mã</div>
+
+    <div class="actions">
+      <div id="status" class="status">Nhấn vào ô để sao chép mã</div>
+      <button id="test20Btn" class="btn-test" type="button">Test 20 lần</button>
+    </div>
+
+    <div id="testPanel" class="test-panel">
+      <div id="summary" class="summary"></div>
+      <ul id="codeList" class="code-list"></ul>
+    </div>
   </div>
 
   <script>
@@ -123,7 +200,6 @@
       const fullTimestamp = `${yyyymmdd}${HH}${MM}${SS}${SSS}`;
       const randomPart = generateRandomString(8);
 
-      // Kết hợp thời gian + chuỗi ngẫu nhiên rồi mã hóa ra 4 ký tự xxxx
       const xxxx = encodeCombinedTo4Chars(`${fullTimestamp}-${randomPart}`);
 
       return `DXLM-${yyyymmdd}-${xxxx}`;
@@ -131,6 +207,10 @@
 
     const codeBox = document.getElementById("codeBox");
     const statusEl = document.getElementById("status");
+    const test20Btn = document.getElementById("test20Btn");
+    const testPanel = document.getElementById("testPanel");
+    const summaryEl = document.getElementById("summary");
+    const codeListEl = document.getElementById("codeList");
 
     // Sinh mã ngay khi truy cập trang
     codeBox.value = generateDXLMCode();
@@ -149,6 +229,34 @@
       setTimeout(() => {
         statusEl.textContent = "Nhấn vào ô để sao chép mã";
       }, 2000);
+    });
+
+    // Chạy test sinh mã 20 lần liên tục
+    test20Btn.addEventListener("click", () => {
+      const startTime = performance.now();
+      const codes = [];
+
+      for (let i = 0; i < 20; i++) {
+        codes.push(generateDXLMCode());
+      }
+
+      const elapsedMs = (performance.now() - startTime).toFixed(2);
+      const uniqueCount = new Set(codes).size;
+      const hasDuplicates = uniqueCount < codes.length;
+
+      // Cập nhật ô text chính bằng mã cuối cùng vừa sinh
+      codeBox.value = codes[codes.length - 1];
+
+      // Hiển thị kết quả kiểm tra
+      testPanel.classList.add("show");
+      summaryEl.classList.toggle("has-dup", hasDuplicates);
+      summaryEl.textContent = hasDuplicates
+        ? `Phát hiện trùng: ${uniqueCount}/${codes.length} mã duy nhất (${elapsedMs} ms)`
+        : `Thành công: ${uniqueCount}/${codes.length} mã duy nhất, không trùng (${elapsedMs} ms)`;
+
+      codeListEl.innerHTML = codes
+        .map((code, idx) => `<li>#${pad(idx + 1)}: <strong>${code}</strong></li>`)
+        .join("");
     });
   </script>
 </body>
