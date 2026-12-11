@@ -191,6 +191,8 @@
         const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
         const DIGITS = '0123456789';
         const ALL_CHARS = LETTERS + DIGITS;
+        const STORAGE_KEY = 'DXLM_RECENT_CODES_MAX_10';
+        const MAX_HISTORY = 10;
         let copyResetTimer = null;
 
         /**
@@ -231,15 +233,44 @@
         }
 
         /**
-         * Bước 1: Mã hóa ngày tháng năm giờ phút giây (kèm mili-giây) hiện tại
+         * Đọc mảng tối đa 10 mã gần nhất từ localStorage
          */
-        function encodeCurrentTime(now) {
-            const rawTime = `${now.getFullYear()}${padZero(now.getMonth() + 1)}${padZero(now.getDate())}${padZero(now.getHours())}${padZero(now.getMinutes())}${padZero(now.getSeconds())}${padZero(now.getMilliseconds(), 3)}`;
-            return hashFnv1a(rawTime).toString(36).toUpperCase();
+        function getStoredCodes() {
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.filter(item => typeof item === 'string').slice(-MAX_HISTORY);
+            } catch (err) {
+                return [];
+            }
         }
 
         /**
-         * Bước 2: Sinh chuỗi ngẫu nhiên phía sau để tránh 2 máy truy cập cùng lúc
+         * Lưu mảng mã vào localStorage, luôn giữ tối đa 10 phần tử mới nhất
+         */
+        function saveCodeToStorage(code) {
+            try {
+                const current = getStoredCodes();
+                current.push(code);
+                const trimmed = current.slice(-MAX_HISTORY);
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+                return trimmed;
+            } catch (err) {
+                return [];
+            }
+        }
+
+        /**
+         * Lấy chuỗi ngày tháng năm giờ phút giây (kèm mili-giây) hiện tại
+         */
+        function getTimeString(now) {
+            return `${now.getFullYear()}${padZero(now.getMonth() + 1)}${padZero(now.getDate())}${padZero(now.getHours())}${padZero(now.getMinutes())}${padZero(now.getSeconds())}${padZero(now.getMilliseconds(), 3)}`;
+        }
+
+        /**
+         * Sinh chuỗi ngẫu nhiên phía sau để tránh 2 máy truy cập cùng lúc
          */
         function generateRandomTail(length = 8) {
             let tail = '';
@@ -250,12 +281,15 @@
         }
 
         /**
-         * Bước 3: Kết hợp (thời gian đã mã hóa + chuỗi ngẫu nhiên phía sau) và mã hóa tất cả thành 4 ký tự
+         * Kết hợp (ngày giờ hiện tại + tổng hợp các mã trong localStorage + chuỗi ngẫu nhiên phía sau)
+         * và mã hóa tất cả thành 4 ký tự (đảm bảo có cả chữ và số, xáo trộn Fisher-Yates)
          */
-        function generateMixedSuffix(now, length = 4) {
-            const encodedTime = encodeCurrentTime(now);
+        function generateMixedSuffix(now, historyCodes, length = 4) {
+            const timePart = getTimeString(now);
+            const historySummary = historyCodes.length > 0 ? historyCodes.join('|') : 'EMPTY';
             const randomTail = generateRandomTail(8);
-            const combinedSeed = `${encodedTime}-${randomTail}`;
+
+            const combinedSeed = `${timePart}::${historySummary}::${randomTail}`;
             const combinedHash = hashFnv1a(combinedSeed);
 
             // Đảm bảo luôn có ít nhất 1 chữ cái và 1 chữ số trong 4 ký tự cuối
@@ -287,7 +321,7 @@
         }
 
         /**
-         * Tạo mã phiếu mới DXLM-YYYYMMDD-XXXX và cập nhật thời gian cấp phiếu
+         * Tạo mã phiếu mới DXLM-YYYYMMDD-XXXX, lưu vào localStorage (tối đa 10 mã) và cập nhật giao diện
          */
         function generateNewTicket() {
             const now = new Date();
@@ -298,8 +332,19 @@
             const min = padZero(now.getMinutes());
             const ss = padZero(now.getSeconds());
 
-            const suffix = generateMixedSuffix(now, 4);
-            const fullCode = `DXLM-${yyyy}${mm}${dd}-${suffix}`;
+            const historyCodes = getStoredCodes();
+            let suffix = generateMixedSuffix(now, historyCodes, 4);
+            let fullCode = `DXLM-${yyyy}${mm}${dd}-${suffix}`;
+
+            // Nếu vô tình trùng với mã nào trong 10 mã gần nhất thì sinh lại ngay
+            let guard = 0;
+            while (historyCodes.includes(fullCode) && guard < 10) {
+                suffix = generateMixedSuffix(new Date(), historyCodes, 4);
+                fullCode = `DXLM-${yyyy}${mm}${dd}-${suffix}`;
+                guard++;
+            }
+
+            saveCodeToStorage(fullCode);
 
             const codeEl = document.getElementById('ticketCode');
             const timestampEl = document.getElementById('issuedTimestamp');
